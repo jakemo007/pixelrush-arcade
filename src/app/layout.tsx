@@ -31,6 +31,9 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image', images: [{ url: DEFAULT_OG_IMAGE.path, alt: DEFAULT_OG_IMAGE.alt }] },
   icons: { apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }] },
+  verification: {
+    other: { 'msvalidate.01': 'A875A637C39FA37D04CD2985CE34EC93' },
+  },
   robots: { index: true, follow: true },
   formatDetection: { telephone: false, email: false, address: false },
 };
