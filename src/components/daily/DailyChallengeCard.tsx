@@ -19,7 +19,7 @@ function formatCountdown(ms: number): string {
 }
 
 interface Props {
-  variant?: 'compact' | 'full';
+  variant?: 'compact' | 'full' | 'spotlight';
   headingLevel?: 'h2' | 'h3';
 }
 
@@ -30,6 +30,36 @@ export function DailyChallengeCard({ variant = 'full', headingLevel = 'h2' }: Pr
   const challenge = useMemo(() => (dateKey ? getChallengeForDateKey(dateKey) : null), [dateKey]);
   const entryJson = useLocalValue(() => (dateKey ? JSON.stringify(getDailyEntry(dateKey)) : 'null'), 'null');
   const entry = useMemo(() => JSON.parse(entryJson) as { best: number; completed: boolean } | null, [entryJson]);
+
+  if (variant === 'spotlight') {
+    const game = challenge ? getGame(challenge.gameId) : null;
+    return (
+      <section className={styles.spotlight} aria-labelledby="daily-spotlight-title">
+        <div className={styles.spotlightArt}>
+          {challenge && <ClassicGameArt gameId={challenge.gameId} idSuffix="daily-spotlight" />}
+        </div>
+        <div className={styles.spotlightBody}>
+          <h2 id="daily-spotlight-title" className={styles.spotlightLabel}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M8 4h8v5a4 4 0 0 1-8 0zM16 6h3a3 3 0 0 1-3 4M8 6H5a3 3 0 0 0 3 4m4 3v5m-4 2h8" />
+            </svg>
+            Daily challenge
+          </h2>
+          <p className={styles.spotlightTitle}>{challenge?.title ?? 'A new goal every day'}</p>
+          <p className={styles.spotlightGoal}>{challenge?.goal.description ?? 'Take on the same arcade challenge as everyone else.'}</p>
+          <div className={styles.spotlightFooter}>
+            <Link href={game ? `${gamePath(game.id)}?mode=daily` : '/daily-challenge/'} className={`btn ${styles.spotlightPlay}`}>
+              {entry?.completed ? 'Play again' : 'Play the challenge'} <span aria-hidden="true">→</span>
+            </Link>
+            <p className={styles.spotlightMeta}>
+              {entry?.completed ? 'Completed today' : game?.name ?? 'Resets at 00:00 UTC'}
+              {now !== null && <span> · Resets in {formatCountdown(msUntilNextChallenge(new Date(now)))}</span>}
+            </p>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   if (!challenge || now === null) {
     return (
