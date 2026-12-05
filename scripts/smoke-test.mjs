@@ -241,6 +241,14 @@ console.log('\nHomepage search');
   await page.getByRole('button', { name: 'Clear search' }).first().click();
   await shownCount(total, 'equal');
   check((await visibleIds()).length === total && (await input.inputValue()) === '', 'clearing the search restores every game');
+  const filters = page.getByRole('group', { name: 'Filter by category' });
+  await filters.getByRole('button', { name: /Card Games/ }).click();
+  await shownCount(3, 'equal');
+  await input.fill('spider');
+  await shownCount(1, 'equal');
+  await page.reload({ waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await shownCount(1, 'equal');
+  check((await visibleIds()).join() === 'spider-solitaire', 'homepage category and search filters combine and survive reload');
   check(errors.length === 0, `no console errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await context.close();
 }
@@ -375,7 +383,7 @@ console.log('\nRecently played shelf');
     { name: 'phone 390x844', width: 390, height: 844, touch: true },
   ]) {
     for (const [path, anchor] of [
-      ['/', '#featured-title'],
+      ['/', '#games-title'],
       ['/games/', '[data-catalogue-search]'],
     ]) {
       const ctx = await browser.newContext({
