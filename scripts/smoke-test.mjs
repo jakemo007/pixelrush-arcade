@@ -288,6 +288,162 @@ console.log('\nCategory pages');
   await context.close();
 }
 
+console.log('\nRecently played shelf');
+{
+  const KEY = 'pixelrush:v1:recent';
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors = watch(page, 'recent-shelf');
+  const shelf = page.locator('[data-recent-shelf]');
+  const shelfIds = () => page.$$eval('[data-recent-shelf] [data-recent-game]', (items) => items.map((li) => li.getAttribute('data-recent-game')));
+  const stored = () => page.evaluate((k) => localStorage.getItem(k), KEY);
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  check((await shelf.count()) === 0 && (await page.getByText('Continue playing').count()) === 0, 'a fresh visitor sees no "Continue playing" row on the home page');
+  await page.goto(`${BASE}/games/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  check((await shelf.count()) === 0, 'a fresh visitor sees no "Continue playing" row on /games/');
+  await page.goto(`${BASE}/games/stackfall/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await page.getByRole('button', { name: 'Start game' }).waitFor({ timeout: 15000 });
+  check((await stored()) === null, 'opening a canvas game page without starting it records nothing');
+  await page.goto(`${BASE}/games/drop-four/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await page.locator('section[data-status]').waitFor({ timeout: 15000 });
+  await waitForStatus(page, 'playing');
+  check((await stored()) === null, 'opening a card/board game page without playing records nothing');
+  await page.goto(`${BASE}/games/stackfall/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await waitForStatus(page, 'playing');
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await shelf.waitFor({ timeout: 5000 });
+  check((await page.getByRole('heading', { name: 'Continue playing' }).count()) === 1, 'after starting Stackfall the home page shows "Continue playing"');
+  check((await shelfIds()).join() === 'stackfall', 'the first tile is Stackfall');
+  check((await shelf.locator('a').first().getAttribute('href')) === '/games/stackfall/', 'the Stackfall tile links to /games/stackfall/');
+  await page.screenshot({ path: `${OUT_DIR}/home-recent-shelf.png` });
+  await page.goto(`${BASE}/games/drop-four/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await waitForStatus(page, 'playing');
+  await page.getByRole('button', { name: 'New game' }).click();
+  await sleep(300);
+  await page.goto(`${BASE}/games/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await shelf.waitFor({ timeout: 5000 });
+  check((await shelfIds()).join() === 'drop-four,stackfall', 'on /games/ the shelf lists Drop Four first, then Stackfall (newest first)');
+  await page.screenshot({ path: `${OUT_DIR}/games-recent-shelf.png` });
+  await page.reload({ waitUntil: 'networkidle' });
+  await shelf.waitFor({ timeout: 5000 });
+  check((await shelfIds()).join() === 'drop-four,stackfall', 'the shelf is still there after a reload');
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await shelf.waitFor({ timeout: 5000 });
+  await page.locator('[data-catalogue-search]').first().fill('solitaire');
+  await shelf.waitFor({ state: 'hidden', timeout: 5000 });
+  check(!(await shelf.isVisible()), 'the shelf hides on the home page while searching');
+  await page.getByRole('button', { name: 'Clear search' }).first().click();
+  await shelf.waitFor({ state: 'visible', timeout: 5000 });
+  check(await shelf.isVisible(), 'the shelf returns when the search is cleared');
+  await page.evaluate((k) => localStorage.setItem(k, '{"x":1}'), KEY);
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  check((await shelf.count()) === 0, 'a damaged stored value shows no shelf');
+  await page.evaluate((k) => localStorage.setItem(k, JSON.stringify([{ id: 'snake' }, { id: 'nope' }, { id: 'snake' }, { id: 'sudoku', variant: 'bad variant!' }])), KEY);
+  await page.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await shelf.waitFor({ timeout: 5000 });
+  check((await shelfIds()).join() === 'snake,sudoku', 'unknown games, duplicates and bad variants are dropped from a hand-edited value');
+  await page.getByRole('button', { name: 'Clear recently played' }).click();
+  await shelf.waitFor({ state: 'detached', timeout: 5000 });
+  check((await shelf.count()) === 0 && (await stored()) === null, 'Clear removes the row and the stored key');
+  check(await page.evaluate(() => document.activeElement?.hasAttribute('data-catalogue-search') ?? false), 'focus moves to the search box after Clear');
+  await context.close();
+
+  {
+    const daily = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const dailyPage = await daily.newPage();
+    const dailyErrors = watch(dailyPage, 'recent-daily-word');
+    await dailyPage.goto(`${BASE}/games/daily-word/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+    await waitForStatus(dailyPage, 'playing');
+    check((await dailyPage.evaluate((k) => localStorage.getItem(k), KEY)) === null, 'opening Daily Word without a guess records nothing');
+    await dailyPage.keyboard.type('crane');
+    await dailyPage.keyboard.press('Enter');
+    await sleep(500);
+    const dailyStored = await dailyPage.evaluate((k) => localStorage.getItem(k), KEY);
+    check((dailyStored ?? '').includes('daily-word'), 'a first guess in Daily Word (daily mode) adds it to the shelf');
+    check(dailyErrors.length === 0, `no console errors in Daily Word${dailyErrors.length ? `: ${dailyErrors.join(' | ')}` : ''}`);
+    await daily.close();
+  }
+
+  // Layout shift: a returning visitor's shelf must not push the page down. Worst case on purpose: scripts are held back by
+  // 1.5 s and the CPU is slowed 4x, so the page paints long before it hydrates. Two measures per load, no input:
+  // the browser's own layout-shift total (CLS, limit 0.05) and how far the first thing after the shelf moves after first paint.
+  const CLS_LIMIT = 0.05;
+  const MOVE_LIMIT_PX = 2;
+  for (const vp of [
+    { name: 'desktop 1280x800', width: 1280, height: 800, touch: false },
+    { name: 'phone 390x844', width: 390, height: 844, touch: true },
+  ]) {
+    for (const [path, anchor] of [
+      ['/', '#featured-title'],
+      ['/games/', '[data-catalogue-search]'],
+    ]) {
+      const ctx = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        ...(vp.touch ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
+      });
+      await ctx.addInitScript(
+        ([k, sel]) => {
+          if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify([{ id: 'stackfall' }, { id: 'drop-four' }, { id: 'snake' }, { id: 'sudoku' }]));
+          window.__cls = 0;
+          window.__tops = [];
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.__cls += entry.value;
+          }).observe({ type: 'layout-shift', buffered: true });
+          const sample = () => {
+            const el = document.querySelector(sel);
+            const painted = performance.getEntriesByName('first-contentful-paint').length > 0;
+            if (el && painted) window.__tops.push(el.getBoundingClientRect().top + window.scrollY);
+            requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        },
+        [KEY, anchor],
+      );
+      const clsPage = await ctx.newPage();
+      await clsPage.route('**/*', async (route) => {
+        if (route.request().resourceType() === 'script') await sleep(1500);
+        await route.fallback();
+      });
+      const clsErrors = watch(clsPage, 'recent-cls');
+      const cdp = await ctx.newCDPSession(clsPage);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await clsPage.goto(BASE + path, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+      await clsPage.locator('[data-recent-shelf]').waitFor({ timeout: 10000 });
+      await sleep(1500);
+      const { cls, moved } = await clsPage.evaluate(() => {
+        const tops = window.__tops;
+        const final = tops[tops.length - 1] ?? 0;
+        return { cls: window.__cls, moved: tops.length ? Math.max(...tops.map((t) => Math.abs(t - final))) : 0 };
+      });
+      check(cls <= CLS_LIMIT, `layout shift with a stored shelf, ${vp.name} ${path}: CLS ${cls.toFixed(4)} (limit ${CLS_LIMIT})`);
+      check(moved <= MOVE_LIMIT_PX, `content after the shelf does not move after first paint, ${vp.name} ${path}: ${moved.toFixed(1)} px (limit ${MOVE_LIMIT_PX})`);
+      check(clsErrors.length === 0, `no console errors while measuring layout shift on ${path}${clsErrors.length ? `: ${clsErrors.join(' | ')}` : ''}`);
+      await ctx.close();
+    }
+  }
+
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const phonePage = await phone.newPage();
+  const phoneErrors = watch(phonePage, 'recent-shelf-phone');
+  await phonePage.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await phonePage.screenshot({ path: `${OUT_DIR}/phone-home-no-shelf.png` });
+  await phonePage.evaluate((k) => localStorage.setItem(k, JSON.stringify([{ id: 'stackfall' }, { id: 'drop-four' }, { id: 'snake' }, { id: 'sudoku' }])), KEY);
+  await phonePage.goto(`${BASE}/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await phonePage.locator('[data-recent-shelf]').waitFor({ timeout: 5000 });
+  const phoneOverflow = await phonePage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(phoneOverflow <= 0 && (await phonePage.locator('[data-recent-shelf]').isVisible()), `on a phone the shelf is visible with no horizontal overflow (${phoneOverflow}px)`);
+  await phonePage.screenshot({ path: `${OUT_DIR}/phone-home-recent-shelf.png` });
+  await phonePage.goto(`${BASE}/games/`, { waitUntil: 'networkidle', timeout: NAV_TIMEOUT });
+  await phonePage.locator('[data-recent-shelf]').waitFor({ timeout: 5000 });
+  await phonePage.screenshot({ path: `${OUT_DIR}/phone-games-recent-shelf.png` });
+  await phonePage.evaluate((k) => localStorage.removeItem(k), KEY);
+  await phonePage.reload({ waitUntil: 'networkidle' });
+  await phonePage.screenshot({ path: `${OUT_DIR}/phone-games-no-shelf.png` });
+  check(errors.length === 0 && phoneErrors.length === 0, `no console errors${[...errors, ...phoneErrors].length ? `: ${[...errors, ...phoneErrors].join(' | ')}` : ''}`);
+  await phone.close();
+}
+
 console.log('\nMobile menu (390x844, touch)');
 {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

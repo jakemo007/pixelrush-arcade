@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { DomGameProps, DomRunResult, GameHost } from '@/games/dom/types';
 import { useInterval, useTimeout } from '@/games/dom/hooks';
 import { Keyboard } from '@/games/words/Keyboard';
+import { recordPlayed } from '@/lib/storage/recent-games';
 import { ANSWERS } from './answers';
 import {
   MAX_GUESSES,
@@ -160,6 +161,8 @@ export default function DailyWord({ host, variant, paused }: DomGameProps) {
     const nextStatus = statusOf(next, answer);
     if (mode === 'daily') {
       host.storage.write(DAILY_KEY, { version: 1, dateKey: puzzle.dateKey, guesses: next });
+      // Daily mode never calls setInProgress (a daily game must not trigger the shell's "new game?" prompt), so note the play here.
+      if (next.length === 1) recordPlayed(host.gameId, variant);
     } else if (next.length === 1) {
       host.setInProgress(true);
     }

@@ -3,6 +3,8 @@ import { categorySummaries, listNames, searchIndexFor } from '@/components/catal
 import { CatalogueProvider, CatalogueResults, CatalogueSearch, CategoryChips } from '@/components/catalogue/CatalogueFilter';
 import { CategoryTiles } from '@/components/catalogue/CategoryTiles';
 import { GameCard } from '@/components/games/GameCard';
+import { RecentlyPlayedSlot } from '@/components/games/RecentlyPlayedSlot';
+import { toShelfGames } from '@/components/games/shelf-data';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { CHALLENGE_GAME_IDS, GAMES, getGame } from '@/config/games';
 import { pageMetadata } from '@/lib/seo/metadata';
@@ -14,6 +16,7 @@ export const metadata = pageMetadata({
   path: '/games/',
 });
 
+const SHELF_GAMES = toShelfGames();
 const NO_BEST = GAMES.filter((g) => g.best === null).map((g) => g.name);
 
 export default function GamesPage() {
@@ -39,6 +42,7 @@ export default function GamesPage() {
               Search by name or filter by category.
             </p>
           </header>
+          <RecentlyPlayedSlot games={SHELF_GAMES} headingLevel="h2" />
           <div className={styles.toolbar}>
             <CatalogueSearch label="Search games" placeholder="e.g. sudoku or cards" />
             <CategoryChips />
@@ -66,7 +70,7 @@ export default function GamesPage() {
           or modes keep a separate best for each one
           {NO_BEST.length > 0 && `, while ${listNames(NO_BEST)} ${NO_BEST.length === 1 ? 'does' : 'do'} not keep a best score`}. Nothing is
           uploaded, there are no accounts and there is no global leaderboard, so the only score you are competing with is your
-          own. Clearing your browser’s site data, or using a private window, starts you fresh.
+          own. The site also remembers the last four games you started, in this browser only, and shows them in a “Continue playing” row with a Clear button. Clearing your browser’s site data, or using a private window, starts you fresh.
         </p>
         <p>
           For a shared goal, try the <Link href="/daily-challenge/">Daily Challenge</Link>: one target each day for one of{' '}

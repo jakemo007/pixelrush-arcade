@@ -1,0 +1,130 @@
+.slot {
+  display: flow-root;
+}
+
+/* Same height as the filled row (48px header + 12px gap + 112px tile row, or two rows on narrow screens) plus its 24px margins. */
+.slot[data-reserve] {
+  min-height: calc(3rem + 0.75rem + 7rem + 3rem);
+}
+
+@media (max-width: 899px) {
+  .slot[data-reserve] {
+    min-height: calc(3rem + 0.75rem + 14.75rem + 3rem);
+  }
+}
+
+.shelf {
+  margin-block: var(--space-5);
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: 3rem;
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-subtle);
+  font-size: 0.8125rem;
+}
+
+.clear {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+}
+
+.tile {
+  --accent: var(--color-cyan);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 7rem;
+  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, var(--color-surface-2), var(--color-surface));
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.cyan {
+  --accent: var(--color-cyan);
+}
+.violet {
+  --accent: var(--color-violet);
+}
+.magenta {
+  --accent: var(--color-magenta);
+}
+.amber {
+  --accent: var(--color-yellow);
+}
+.green {
+  --accent: var(--color-success);
+}
+
+.tile:hover,
+.tile:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  border-left-color: var(--accent);
+}
+
+.category {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.name {
+  overflow: hidden;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.best {
+  display: flex;
+  min-height: 1.75rem;
+  margin-top: auto;
+  overflow: hidden;
+}
+
+@media (max-width: 899px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 559px) {
+  .tile {
+    padding: var(--space-3);
+  }
+}

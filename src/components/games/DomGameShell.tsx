@@ -8,6 +8,7 @@ import { SoundBoard } from '@/games/engine/audio';
 import { formatResult, formatValue } from '@/lib/format';
 import { createGameStorage } from '@/lib/storage/game-data';
 import { loadBest, recordBest } from '@/lib/storage/high-scores';
+import { recordPlayed } from '@/lib/storage/recent-games';
 import { getBrowserStorage, isPlainObject } from '@/lib/storage/safe-storage';
 import { loadSettings, saveSettings } from '@/lib/storage/settings';
 import { notifyLocalChange } from '@/lib/storage/use-local-value';
@@ -65,6 +66,7 @@ export function DomGameShell({ gameId }: { gameId: GameId }) {
   const soundRef = useRef<SoundBoard | null>(null);
   const runRef = useRef(0);
   const variantRef = useRef('');
+  const recordedRunRef = useRef(-1);
   const reducedMotionRef = useRef(false);
   const focusRequestRef = useRef(false);
   const actionsRef = useRef<{ finish: (run: DomRunResult) => void; startNew: (variant?: string) => void } | null>(null);
@@ -129,6 +131,8 @@ export function DomGameShell({ gameId }: { gameId: GameId }) {
       setBest(loadBest(gameId, toVariantKey(hasVariants, nextVariant)));
     }
     runRef.current += 1;
+    recordedRunRef.current = runRef.current;
+    recordPlayed(gameId, toVariantKey(hasVariants, variantRef.current));
     setRunId(runRef.current);
     setHud([]);
     setInProgress(false);
@@ -183,7 +187,12 @@ export function DomGameShell({ gameId }: { gameId: GameId }) {
         if (live()) setHud(items);
       },
       setInProgress: (value) => {
-        if (live()) setInProgress(value);
+        if (!live()) return;
+        setInProgress(value);
+        if (value && recordedRunRef.current !== run) {
+          recordedRunRef.current = run;
+          recordPlayed(gameId, toVariantKey(hasVariants, variantRef.current));
+        }
       },
       finish: (r) => {
         if (live()) actionsRef.current?.finish(r);
@@ -200,7 +209,7 @@ export function DomGameShell({ gameId }: { gameId: GameId }) {
         if (live()) actionsRef.current?.startNew();
       },
     };
-  }, [announce, gameId, runId, storage]);
+  }, [announce, gameId, hasVariants, runId, storage]);
 
   useEffect(() => {
     if (!game.pausable || !inProgress || phase !== 'playing' || paused) return;
