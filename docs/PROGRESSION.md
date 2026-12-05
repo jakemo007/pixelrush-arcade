@@ -63,3 +63,13 @@ Everything read is validated. Missing, malformed or hand-edited data falls back 
 5. **Achievements page and theme picker,** with a list of every achievement and its progress.
 
 Each phase is released only after lint, typecheck, unit tests and the browser smoke test pass, and its numbers are added to `docs/GAME_DESIGN.md`.
+
+## Recently played ("Continue playing" row)
+
+- Key `pixelrush:v1:recent`: a JSON array, newest first, at most 4 items of `{ "id": "<GameId>", "variant": "<optional>" }`. Array order is the recency, so there is no timestamp.
+- Written by `recordPlayed` in `src/lib/storage/recent-games.ts`: when a canvas game starts a new run (not on resume from pause), and in the DOM shell when a run starts (Play, Play again, New game) or when the first move of a run is made. A page view alone records nothing. Playing a game again moves it to the front.
+- Read through `useLocalValue` with the raw string as snapshot and `''` on the server, so the first render is empty and there is no hydration mismatch. Parsing is lenient (`sanitizeRecent`): bad items and duplicates are dropped, unknown game ids disappear, the list is capped at 4.
+- `RecentlyPlayed` renders nothing (no heading, no wrapper) when the list is empty or storage is blocked. It sits at the top of the home page's non-search content and above the search toolbar on `/games/`. A "Clear" button removes the key.
+- Nothing is sent anywhere: no network request, no cookie, no analytics.
+- Layout shift: `RecentlyPlayedSlot` (server component) wraps the row. A tiny inline script in the slot runs while the page is parsed and, if this browser already has a non-empty list, sets `data-reserve` so the slot reserves the row's exact height before first paint. First-time visitors reserve nothing. The row's height is fixed (48 px header, 112 px tiles, one row on desktop and two rows below 900 px), so CSS `min-height` on the slot and the filled row match. If the stored list turns out empty or unusable, the reserve is released. The smoke test measures this at 4x CPU slowdown with scripts held back 1.5 s (limit CLS 0.05 and 2 px movement).
+- Daily Word in daily mode never reports "in progress" (so the shell does not ask "new game?"), so it records itself on the first daily guess.

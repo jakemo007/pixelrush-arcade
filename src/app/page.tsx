@@ -6,6 +6,8 @@ import { GameGrid } from '@/components/catalogue/GameGrid';
 import { sortByRecentlyAdded } from '@/components/catalogue/search';
 import { DailyChallengeCard } from '@/components/daily/DailyChallengeCard';
 import { GameCard } from '@/components/games/GameCard';
+import { RecentlyPlayedSlot } from '@/components/games/RecentlyPlayedSlot';
+import { toShelfGames } from '@/components/games/shelf-data';
 import { JsonLd } from '@/components/ui/JsonLd';
 import { CATEGORIES, CHALLENGE_GAME_IDS, GAMES, getGame } from '@/config/games';
 import { siteConfig } from '@/config/site';
@@ -21,6 +23,7 @@ export const metadata = pageMetadata({
   absoluteTitle: true,
 });
 
+const SHELF_GAMES = toShelfGames();
 const FEATURED = GAMES.filter((g) => g.featured);
 const RECENT = sortByRecentlyAdded(GAMES).slice(0, 4);
 const CHALLENGE_NAMES = listNames(CHALLENGE_GAME_IDS.map((id) => getGame(id).name));
@@ -130,6 +133,9 @@ export default function HomePage() {
         </section>
 
         <HideWhileSearching>
+          <div className="container">
+            <RecentlyPlayedSlot games={SHELF_GAMES} headingLevel="h2" />
+          </div>
           <section className={`container section ${styles.firstSection}`} aria-labelledby="featured-title">
             <div className="section-header">
               <div>

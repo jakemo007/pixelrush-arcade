@@ -14,6 +14,7 @@ import { loadProgress, nextLevelToPlay, recordLevelResult, saveProgress, totalSt
 import { createGameStorage } from '@/lib/storage/game-data';
 import { getBrowserStorage } from '@/lib/storage/safe-storage';
 import { loadBest, recordBest } from '@/lib/storage/high-scores';
+import { recordPlayed } from '@/lib/storage/recent-games';
 import { loadSettings, saveSettings } from '@/lib/storage/settings';
 import { notifyLocalChange } from '@/lib/storage/use-local-value';
 import { randomSeed } from '@/lib/utils/random';
@@ -137,6 +138,7 @@ export function GameShell({ gameId }: { gameId: GameId }) {
         rootRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
       }
       if (isNewRun) {
+        recordPlayed(gameId);
         goalMetThisRun = false;
         setGoalMet(false);
         setResult(null);
